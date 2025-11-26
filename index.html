@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IGB Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lato:wght@400;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #0a0a0a; --panel: #141414; --border: #333;
+      --gold: #d4af37; --gold-dim: #8a701e; --text: #e0e0e0;
+      --input-bg: #080808; --success: #2ecc71; --danger: #e74c3c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg); color: var(--text); font-family: 'Lato', sans-serif;
+      height: 100vh; overflow: hidden;
+      display: grid; grid-template-columns: 450px 1fr;
+    }
+
+    /* --- ESQUERDA: EDITOR --- */
+    .editor-pane {
+      background: var(--panel); border-right: 1px solid var(--gold-dim);
+      display: flex; flex-direction: column; z-index: 10; box-shadow: 5px 0 20px rgba(0,0,0,0.5);
+    }
+
+    .header {
+      padding: 20px; background: linear-gradient(180deg, #1f1f1f, var(--panel));
+      border-bottom: 2px solid var(--gold); text-align: center; flex-shrink: 0;
+    }
+    .header h1 { font-family: 'Cinzel', serif; color: var(--gold); font-size: 1.5em; margin: 0; }
+    .header p { font-size: 0.7em; color: #666; margin-top: 5px; text-transform: uppercase; letter-spacing: 2px; }
+
+    .tabs { display: flex; background: #000; border-bottom: 1px solid var(--border); }
+    .tab {
+      flex: 1; padding: 15px; text-align: center; cursor: pointer; font-family: 'Cinzel', serif;
+      color: #666; border-bottom: 3px solid transparent; transition: 0.3s; font-size: 0.8em;
+    }
+    .tab:hover { background: #111; color: #aaa; }
+    .tab.active { color: var(--gold); border-bottom-color: var(--gold); background: #1a1a1a; }
+
+    .scroll-area { padding: 20px; overflow-y: auto; flex: 1; }
+
+    /* Inputs */
+    .form-group { margin-bottom: 15px; }
+    label { display: block; font-size: 0.75em; color: var(--gold); text-transform: uppercase; margin-bottom: 5px; }
+    
+    input, select, textarea {
+      width: 100%; background: var(--input-bg); border: 1px solid var(--border);
+      color: #fff; padding: 10px; font-family: 'Roboto Mono', monospace; font-size: 0.9em;
+      border-radius: 4px; transition: 0.2s;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); background: #111; }
+    
+    /* Input Group (Fixo + Input) */
+    .input-group-fixed { display: flex; align-items: center; border: 1px solid var(--border); background: var(--input-bg); border-radius: 4px; }
+    .fixed-label { padding: 10px; color: var(--gold-dim); font-family: 'Roboto Mono'; font-size: 0.9em; border-right: 1px solid #333; background: #111; }
+    .input-group-fixed input { border: none; }
+
+    .row { display: flex; gap: 10px; }
+    .col { flex: 1; }
+
+    /* Botões */
+    .btn {
+      width: 100%; padding: 10px; border: none; cursor: pointer; border-radius: 4px;
+      font-family: 'Cinzel', serif; font-weight: 700; text-transform: uppercase;
+      background: var(--gold-dim); color: #fff; transition: 0.2s; margin-top: 5px; font-size: 0.8em;
+    }
+    .btn:hover { background: var(--gold); color: #000; }
+    .btn-outline { background: transparent; border: 1px solid var(--gold-dim); color: var(--gold-dim); }
+    .btn-outline:hover { background: var(--gold-dim); color: #fff; }
+    
+    /* Lista de Logs (Gerenciador) */
+    .log-manager-list {
+      display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+      max-height: 300px; overflow-y: auto; padding-right: 5px;
+    }
+    .log-item-edit {
+      background: #111; border: 1px solid #333; padding: 8px; border-radius: 4px;
+      display: flex; justify-content: space-between; align-items: center; font-size: 0.8em;
+    }
+    .log-item-edit.deposit { border-left: 3px solid var(--success); }
+    .log-item-edit.withdrawal { border-left: 3px solid var(--danger); }
+    
+    .log-info span { display: block; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log-date { color: #666; font-size: 0.85em; }
+    .log-amount { font-family: 'Roboto Mono'; color: var(--text); }
+    
+    .btn-del { 
+      color: #666; cursor: pointer; padding: 5px; border-radius: 4px; transition: 0.2s;
+    }
+    .btn-del:hover { background: var(--danger); color: #fff; }
+
+    /* Import Box */
+    .import-box {
+      background: rgba(255,255,255,0.03); padding: 15px; border-radius: 6px; border: 1px dashed #444; margin-bottom: 20px;
+    }
+
+    /* --- DIREITA: PREVIEW --- */
+    .preview-pane {
+      background-color: #050505;
+      background-image: radial-gradient(circle, #151515 1px, transparent 1px);
+      background-size: 20px 20px;
+      padding: 40px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; align-items: center; gap: 20px;
+    }
+    
+    .output-controls { width: 100%; max-width: 800px; display: flex; gap: 10px; }
+    .output-code { width: 100%; height: 100px; resize: none; }
+
+    .hidden { display: none !important; }
+
+    /* Mobile */
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; overflow: auto; height: auto; }
+      .editor-pane { min-height: 100vh; border-right: none; }
+      .preview-pane { min-height: 100vh; padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="editor-pane">
+    <div class="header">
+      <h1>IGB Manager</h1>
+      <p>International Golden Bank</p>
+    </div>
+    
+    <div class="tabs">
+      <div class="tab active" onclick="setTab('account')">Conta Principal</div>
+      <div class="tab" onclick="setTab('receipt')">Gerar Recibo</div>
+    </div>
+
+    <div class="scroll-area">
+      
+      <div id="tab-account">
+        
+        <div class="import-box">
+          <label style="color:#fff;">Importar HTML Atual</label>
+          <textarea id="import-html" placeholder="Cole o código do post principal do banco aqui..." style="height:60px;"></textarea>
+          <button class="btn btn-outline" onclick="importData()">Carregar Dados</button>
+        </div>
+
+        <div class="form-group">
+            <label>Titular</label>
+            <input type="text" id="acc-name" oninput="upd()">
+        </div>
+        
+        <div class="row">
+            <div class="col">
+                <label>Nº Conta</label>
+                <div class="input-group-fixed">
+                    <div class="fixed-label">IGB-u</div>
+                    <input type="number" id="acc-id" placeholder="1" oninput="upd()">
+                </div>
+            </div>
+            <div class="col">
+                <label>Saldo (Automático)</label>
+                <input type="text" id="acc-balance" readonly style="color:var(--gold); font-weight:bold;">
+            </div>
+        </div>
+
+        <hr style="border:0; border-top:1px solid #333; margin:20px 0;">
+
+        <label style="color:var(--success);">Nova Transação</label>
+        <div style="background:#111; padding:10px; border-radius:6px; border:1px solid #222;">
+            <div class="row">
+                <div class="col" style="flex:0 0 100px;">
+                    <select id="log-type">
+                        <option value="deposit">Depósito</option>
+                        <option value="withdrawal">Saque</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <input type="text" id="log-amount" placeholder="Valor (Ex: 50000)">
+                </div>
+            </div>
+            <div class="row" style="margin-top:10px;">
+                <div class="col" style="flex:0 0 100px;">
+                     <input type="text" id="log-date" placeholder="Data">
+                </div>
+                <div class="col">
+                     <input type="text" id="log-desc" placeholder="Descrição (Ex: Missão X)">
+                </div>
+            </div>
+            <div style="margin-top:10px;">
+                <input type="text" id="log-link" placeholder="Link do Recibo (URL)">
+            </div>
+            <button class="btn" onclick="addLog()">Adicionar Log</button>
+        </div>
+
+        <div style="margin-top:20px;">
+            <label>Histórico de Logs (Clique no X para remover)</label>
+            <div id="logs-manager-list" class="log-manager-list">
+                </div>
+        </div>
+      </div>
+
+      <div id="tab-receipt" class="hidden">
+        <div class="form-group">
+          <label>Tipo</label>
+          <select id="rx-type" onchange="updReceipt()">
+            <option value="deposit">Depósito (Entrada)</option>
+            <option value="withdrawal">Saque (Saída)</option>
+            <option value="transfer">Transferência</option>
+          </select>
+        </div>
+        <div class="row">
+            <div class="col"><label>Valor</label><input type="text" id="rx-amount" oninput="updReceipt()"></div>
+            <div class="col"><label>Data</label><input type="text" id="rx-date" oninput="updReceipt()"></div>
+        </div>
+        <div class="row">
+             <div class="col"><label>De (Nome)</label><input type="text" id="rx-from" oninput="updReceipt()"></div>
+             <div class="col"><label>De (Link)</label><input type="text" id="rx-from-link" oninput="updReceipt()"></div>
+        </div>
+        <div class="row">
+             <div class="col"><label>Para (Nome)</label><input type="text" id="rx-to" oninput="updReceipt()"></div>
+             <div class="col"><label>Para (Link)</label><input type="text" id="rx-to-link" oninput="updReceipt()"></div>
+        </div>
+        <div class="form-group">
+             <label>Descrição</label>
+             <input type="text" id="rx-desc" oninput="updReceipt()">
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="preview-pane">
+    <div id="preview-box" style="width:100%; max-width:800px;"></div>
+    
+    <div class="output-controls">
+        <textarea id="output-code" class="output-code" readonly></textarea>
+        <button class="btn" style="width:100px; margin:0;" onclick="copyCode()">COPIAR</button>
+    </div>
+  </div>
+
+<script>
+  // --- ESTADO GLOBAL ---
+  let currentTab = 'account';
+  let accountData = {
+      name: "Nome do Personagem",
+      id: "",
+      balance: 0, // Calculado dinamicamente
+      logs: [] // Array de objetos { type, amount, date, desc, link }
+  };
+  
+  let receiptData = {
+      type: 'deposit', amount: '', date: '', from: '', fromLink: '', to: '', toLink: '', desc: ''
+  };
+
+  // --- INICIALIZAÇÃO ---
+  const today = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  document.getElementById('log-date').value = today;
+  document.getElementById('rx-date').value = new Date().toLocaleDateString('pt-BR');
+  
+  // --- NAVEGAÇÃO ---
+  function setTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+      if(tab === 'account') {
+          document.querySelector('.tab:nth-child(1)').classList.add('active');
+          document.getElementById('tab-account').classList.remove('hidden');
+          document.getElementById('tab-receipt').classList.add('hidden');
+          renderAccountPreview();
+      } else {
+          document.querySelector('.tab:nth-child(2)').classList.add('active');
+          document.getElementById('tab-account').classList.add('hidden');
+          document.getElementById('tab-receipt').classList.remove('hidden');
+          updReceipt();
+      }
+  }
+
+  // --- LÓGICA DA CONTA ---
+  
+  function importData() {
+    const html = document.getElementById('import-html').value;
+    if(!html) return alert("Cole o HTML primeiro.");
+    
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    
+    // Parse básico
+    const nameEl = doc.querySelector('.header-item:nth-child(1) .header-value');
+    const idEl = doc.querySelector('.header-item:nth-child(2) .header-value');
+    
+    if(nameEl) document.getElementById('acc-name').value = nameEl.textContent.trim();
+    if(idEl) document.getElementById('acc-id').value = idEl.textContent.replace('IGB-u', '').trim();
+    
+    // Parse Logs
+    accountData.logs = [];
+    const logItems = doc.querySelectorAll('.transaction-item');
+    // Itera de baixo para cima (se a lista estiver ordenada por data desc) ou normal
+    // Vamos assumir que queremos manter a ordem visual.
+    logItems.forEach(li => {
+        // Ignora item de exemplo/inicial se quiser, ou importa tudo
+        const type = li.classList.contains('withdrawal') ? 'withdrawal' : 'deposit';
+        const date = li.querySelector('.date')?.textContent || '';
+        const linkEl = li.querySelector('.desc a');
+        const desc = linkEl ? linkEl.textContent : (li.querySelector('.desc')?.textContent || '');
+        const link = linkEl ? linkEl.href : '#';
+        const amountStr = li.querySelector('.amount')?.textContent || '0';
+        const amount = parseFloat(amountStr.replace(/,/g, '')) || 0;
+        
+        accountData.logs.push({ type, date, desc, link, amount });
+    });
+    
+    upd();
+    alert("Dados importados!");
+  }
+
+  function addLog() {
+    const type = document.getElementById('log-type').value;
+    const amountStr = document.getElementById('log-amount').value;
+    const amount = parseFloat(amountStr.replace(/,/g, '')) || 0;
+    
+    if(amount <= 0) return alert("Valor inválido");
+    
+    const newLog = {
+        type: type,
+        amount: amount,
+        date: document.getElementById('log-date').value,
+        desc: document.getElementById('log-desc').value || 'Transação',
+        link: document.getElementById('log-link').value || '#'
+    };
+    
+    // Adiciona no INÍCIO do array (topo da lista)
+    accountData.logs.unshift(newLog);
+    
+    // Limpa campos
+    document.getElementById('log-amount').value = '';
+    document.getElementById('log-desc').value = '';
+    document.getElementById('log-link').value = '';
+    
+    upd();
+  }
+
+  function removeLog(index) {
+    if(confirm("Remover este log?")) {
+        accountData.logs.splice(index, 1);
+        upd();
+    }
+  }
+
+  function calculateBalance() {
+    let bal = 0;
+    accountData.logs.forEach(log => {
+        if(log.type === 'deposit') bal += log.amount;
+        else bal -= log.amount;
+    });
+    return bal;
+  }
+
+  function renderLogList() {
+    const container = document.getElementById('logs-manager-list');
+    container.innerHTML = '';
+    
+    accountData.logs.forEach((log, idx) => {
+        const div = document.createElement('div');
+        div.className = `log-item-edit ${log.type}`;
+        div.innerHTML = `
+            <div class="log-info">
+                <span class="log-desc">${log.desc}</span>
+                <span class="log-date">${log.date} | ${log.type === 'withdrawal' ? '-' : '+'} ${log.amount.toLocaleString('en-US')}</span>
+            </div>
+            <i class="material-icons round btn-del" onclick="removeLog(${idx})">close</i>
+        `;
+        container.appendChild(div);
+    });
+  }
+
+  function upd() {
+    // Atualiza dados do state com inputs
+    accountData.name = document.getElementById('acc-name').value;
+    accountData.id = document.getElementById('acc-id').value;
+    
+    // Renderiza
+    renderLogList();
+    renderAccountPreview();
+  }
+
+  function renderAccountPreview() {
+    const bal = calculateBalance();
+    const balFormatted = bal.toLocaleString('en-US');
+    document.getElementById('acc-balance').value = balFormatted;
+    
+    let logsHTML = '';
+    accountData.logs.forEach(log => {
+        const valFormatted = log.amount.toLocaleString('en-US');
+        logsHTML += `<li class="transaction-item ${log.type}"><span class="date">${log.date}</span><span class="desc"><a href="${log.link}" target="_blank">${log.desc}</a></span><span class="amount">${valFormatted}</span></li>`;
+    });
+
+    // Template Principal
+    const html = `<link href="https://gaaaaaaaaabs.github.io/goldenagerepositor.io/banco.css" rel="stylesheet" type="text/css"><div class="bank-container"><div class="bank-brand">International Golden Bank</div><div class="bank-header"><div class="header-item"><span class="header-label">Titular da Conta</span><span class="header-value">${accountData.name}</span></div><div class="header-item"><span class="header-label">Nº da Conta</span><span class="header-value">IGB-u${accountData.id}</span></div></div><div class="bank-body"><div class="balance-card"><span class="balance-label">Saldo Atual (¥)</span><span class="balance-amount">${balFormatted}</span></div><div class="transaction-log"><h2>Log de Transações</h2><div class="log-helper"><input type="checkbox" id="log-helper-1" class="log-helper-toggle-input"><label for="log-helper-1" class="log-helper-toggle"></label><div class="log-helper-content"><textarea readonly><li class="transaction-item deposit"><span class="date">DD/MM/AA</span><span class="desc"><a href="#" target="_blank">Descrição</a></span><span class="amount">0</span></li></textarea></div></div><div class="transaction-header"><span class="header-col-1">Data</span><span class="header-col-2">Descrição</span><span class="header-col-3">Valor</span></div><ul class="transaction-list">${logsHTML}</ul></div></div></div>`;
+    
+    document.getElementById('preview-box').innerHTML = html;
+    document.getElementById('output-code').value = html.replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, '><');
+  }
+
+  // --- LÓGICA DO RECIBO ---
+  function updReceipt() {
+      const type = document.getElementById('rx-type').value;
+      const amount = document.getElementById('rx-amount').value;
+      const date = document.getElementById('rx-date').value;
+      const from = document.getElementById('rx-from').value;
+      const fromLink = document.getElementById('rx-from-link').value || '#';
+      const to = document.getElementById('rx-to').value;
+      const toLink = document.getElementById('rx-to-link').value || '#';
+      const desc = document.getElementById('rx-desc').value;
+
+      let icon = '↑';
+      let title = 'Notificação de Depósito';
+      if (type === 'withdrawal') { icon = '↓'; title = 'Notificação de Saque'; }
+      if (type === 'transfer') { icon = '→'; title = 'Notificação de Transferência'; }
+
+      const html = `<link href="https://gaaaaaaaaabs.github.io/goldenagerepositor.io/transacao.css" rel="stylesheet" type="text/css"><div class="tx-container ${type}"><div class="tx-header"><div class="tx-icon">${icon}</div><h2 class="tx-title">${title}</h2></div><div class="tx-body"><div class="tx-amount">${amount}</div><ul class="tx-details"><li><span class="label">De:</span><span class="value"><a href="${fromLink}" target="_blank">${from}</a></span></li><li><span class="label">Para:</span><span class="value"><a href="${toLink}" target="_blank">${to}</a></span></li><li><span class="label">Data:</span><span class="value">${date}</span></li><li><span class="label">Descrição:</span><span class="value">${desc}</span></li></ul></div></div>`;
+
+      document.getElementById('preview-box').innerHTML = html;
+      document.getElementById('output-code').value = html.replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, '><');
+  }
+
+  function copyCode() {
+    document.getElementById('output-code').select();
+    document.execCommand('copy');
+    alert("Código Copiado!");
+  }
+  
+  // Init
+  renderAccountPreview();
+
+</script>
+</body>
+</html>
