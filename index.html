@@ -16,9 +16,22 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    /* --- BARRA DE ROLAGEM GLOBAL (PERSONALIZADA) --- */
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: #050505; }
+    ::-webkit-scrollbar-thumb { 
+        background: var(--gold-dim); 
+        border-radius: 5px; 
+        border: 2px solid #050505; 
+    }
+    ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+    * { scrollbar-width: thin; scrollbar-color: var(--gold-dim) #050505; }
+
     body {
       background-color: var(--bg); color: var(--text); font-family: 'Lato', sans-serif;
-      height: 100vh; overflow: hidden;
+      min-height: 100vh; 
+      min-height: 100dvh;
+      overflow-y: auto;
       display: grid; grid-template-columns: 450px 1fr;
     }
 
@@ -26,6 +39,8 @@
     .editor-pane {
       background: var(--panel); border-right: 1px solid var(--gold-dim);
       display: flex; flex-direction: column; z-index: 10; box-shadow: 5px 0 20px rgba(0,0,0,0.5);
+      height: 100vh; 
+      position: sticky; top: 0; 
     }
 
     .header {
@@ -42,7 +57,7 @@
     }
     .reset-btn:hover { background: var(--danger); color: #fff; }
 
-    .tabs { display: flex; background: #000; border-bottom: 1px solid var(--border); }
+    .tabs { display: flex; background: #000; border-bottom: 1px solid var(--border); flex-shrink: 0; }
     .tab {
       flex: 1; padding: 15px; text-align: center; cursor: pointer; font-family: 'Cinzel', serif;
       color: #666; border-bottom: 3px solid transparent; transition: 0.3s; font-size: 0.8em;
@@ -90,21 +105,36 @@
     /* Lista de Logs */
     .log-manager-list {
       display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
-      max-height: 300px; overflow-y: auto; padding-right: 5px;
+      padding-right: 5px;
     }
     .log-item-edit {
-      background: #111; border: 1px solid #333; padding: 8px; border-radius: 4px;
+      background: #111; border: 1px solid #333; padding: 10px; border-radius: 4px;
       display: flex; justify-content: space-between; align-items: center; font-size: 0.8em;
+      /* Configuração Drag */
+      cursor: grab; transition: transform 0.2s, background 0.2s;
     }
+    .log-item-edit:active { cursor: grabbing; }
+    /* Estilo quando arrastando */
+    .log-item-edit.dragging {
+        opacity: 0.5;
+        border: 2px dashed var(--gold);
+        background: #000;
+    }
+
     .log-item-edit.deposit { border-left: 3px solid var(--success); }
     .log-item-edit.withdrawal { border-left: 3px solid var(--danger); }
     .log-item-edit.transfer { border-left: 3px solid var(--info); }
     
-    .log-info span { display: block; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log-left-group { display: flex; align-items: center; gap: 10px; overflow: hidden; }
+    .drag-handle { color: #444; cursor: grab; font-size: 1.2em; flex-shrink: 0; }
+    .drag-handle:hover { color: var(--gold); }
+
+    .log-info span { display: block; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .log-date { color: #666; font-size: 0.85em; }
     
     .btn-del { 
-      color: #666; cursor: pointer; padding: 5px; border-radius: 4px; transition: 0.2s;
+      color: #e74c3c; cursor: pointer; padding: 8px; border-radius: 4px; transition: 0.2s;
+      background: rgba(231, 76, 60, 0.1); flex-shrink: 0;
     }
     .btn-del:hover { background: var(--danger); color: #fff; }
 
@@ -125,7 +155,7 @@
       background-image: radial-gradient(circle, #151515 1px, transparent 1px);
       background-size: 20px 20px;
       padding: 40px;
-      overflow-y: auto;
+      overflow-y: auto; 
       display: flex; flex-direction: column; align-items: center; gap: 20px;
     }
     
@@ -135,7 +165,6 @@
     .hidden { display: none !important; }
 
     /* --- CUSTOM POPUPS (UI) --- */
-    /* Toast Container */
     #toast-container {
         position: fixed; bottom: 20px; right: 20px; z-index: 9999;
         display: flex; flex-direction: column; gap: 10px; pointer-events: none;
@@ -183,9 +212,16 @@
 
     /* Mobile */
     @media (max-width: 900px) {
-      body { grid-template-columns: 1fr; overflow: auto; height: auto; }
-      .editor-pane { min-height: 100vh; border-right: none; }
-      .preview-pane { min-height: 100vh; padding: 20px; }
+      body { grid-template-columns: 1fr; overflow: auto; height: auto; display: block; }
+      .editor-pane { 
+        min-height: auto; 
+        height: auto; 
+        position: relative; 
+        border-right: none; 
+        border-bottom: 2px solid var(--gold);
+      }
+      .scroll-area { overflow: visible; height: auto; }
+      .preview-pane { min-height: 100vh; padding: 20px; overflow: visible; }
     }
   </style>
 </head>
@@ -197,7 +233,7 @@
     <div class="header">
       <h1>IGB Manager</h1>
       <p>International Golden Bank</p>
-      <button class="reset-btn" onclick="askClearData()" title="Limpar memória">Reset</button>
+      <button class="reset-btn" onclick="askClearData()" title="Resetar Tudo">Reset Total</button>
     </div>
     
     <div class="tabs">
@@ -303,9 +339,9 @@
         </div>
 
         <div style="margin-top:20px;">
-            <label>Histórico de Logs (Clique no X para remover)</label>
-            <div id="logs-manager-list" class="log-manager-list">
-                </div>
+            <label>Histórico de Logs (Arraste para organizar)</label>
+            <div id="logs-manager-list" class="log-manager-list"></div>
+            <button class="btn btn-outline" style="margin-top:10px; border-color:var(--danger); color:var(--danger);" onclick="askClearLogs()">Limpar Histórico</button>
         </div>
       </div>
 
@@ -367,7 +403,7 @@
   </div>
 
 <script>
-  // --- UI HELPER FUNCTIONS (CUSTOM POPUPS) ---
+  // --- UI HELPER FUNCTIONS ---
   function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
@@ -381,7 +417,6 @@
       toast.innerHTML = `<i class="material-icons round">${icon}</i> <span>${message}</span>`;
       container.appendChild(toast);
 
-      // Auto remove
       setTimeout(() => {
           toast.style.animation = 'fadeOut 0.3s forwards';
           setTimeout(() => toast.remove(), 300);
@@ -420,10 +455,9 @@
       settings: { life: 0, house: 0, owned: false }
   };
   
-  // Lista de recibos (Multi-Recibos)
   let receiptList = [];
 
-  // --- PERSISTÊNCIA (LOCALSTORAGE) ---
+  // --- PERSISTÊNCIA ---
   function saveLocal() {
       localStorage.setItem('igb_data_v3', JSON.stringify(accountData));
   }
@@ -435,11 +469,9 @@
               const parsed = JSON.parse(data);
               accountData = parsed;
               
-              // Popula Inputs
               document.getElementById('acc-name').value = accountData.name;
               document.getElementById('acc-id').value = accountData.id;
               
-              // Popula Settings
               document.getElementById('auto-life').value = accountData.settings.life;
               document.getElementById('auto-house').value = accountData.settings.house;
               document.getElementById('auto-owned').checked = accountData.settings.owned;
@@ -453,7 +485,7 @@
   function askClearData() {
       showConfirmModal(
           "Resetar Ferramenta?",
-          "Isso apagará todas as informações e transações salvas no seu navegador. Deseja continuar?",
+          "Isso apagará TODAS as informações. Deseja continuar?",
           () => {
               localStorage.removeItem('igb_data_v3');
               location.reload();
@@ -486,7 +518,6 @@
   }
 
   // --- AUTO PAY ---
-  
   function updSettings() {
       accountData.settings.life = parseInt(document.getElementById('auto-life').value) || 0;
       accountData.settings.house = parseInt(document.getElementById('auto-house').value) || 0;
@@ -516,7 +547,6 @@
           return;
       }
 
-      // 1. Adiciona Log na Conta
       const descFull = `Débito Semanal: Vida + ${descHouse}`;
       const newLog = {
         type: 'withdrawal',
@@ -527,7 +557,6 @@
       };
       accountData.logs.unshift(newLog);
       
-      // 2. Adiciona o Recibo Automaticamente na LISTA
       const autoReceipt = {
           type: 'withdrawal',
           amount: "¥ " + total.toLocaleString('en-US'),
@@ -541,14 +570,13 @@
       
       receiptList.push(autoReceipt);
 
-      upd(); // Atualiza conta e salva
-      setTab('receipt'); // Vai para aba recibo
-      renderReceiptList(); // Atualiza visual da lista
+      upd(); 
+      setTab('receipt'); 
+      renderReceiptList(); 
       showToast("Pagamento Registrado com Sucesso!", "success");
   }
 
   // --- MULTI-RECIBOS LOGIC ---
-
   function addReceiptToList() {
       const newItem = {
           type: document.getElementById('rx-type').value,
@@ -566,7 +594,6 @@
           return;
       }
       
-      // LOGIC: SYNC WITH BANK (If checked)
       const shouldSync = document.getElementById('rx-sync').checked;
       
       if(shouldSync) {
@@ -574,22 +601,26 @@
           let cleanVal = parseFloat(cleanValStr);
           
           if(isNaN(cleanVal)) {
-              showToast("Aviso: Valor numérico não identificado para extrato. Recibo criado apenas visualmente.", "warning");
+              showToast("Aviso: Valor numérico não identificado. Sincronia pulada.", "warning");
           } else {
               let bankType = 'deposit';
               if(newItem.type === 'withdrawal' || newItem.type === 'transfer') {
                   bankType = 'withdrawal';
               }
               
+              let syncLink = '#';
+              if(newItem.type === 'deposit') syncLink = newItem.fromLink;
+              else syncLink = newItem.toLink;
+
               const newLog = {
                   type: bankType,
                   amount: cleanVal,
                   date: newItem.date,
                   desc: newItem.desc || (newItem.type === 'transfer' ? 'Transferência' : 'Transação'),
-                  link: '#'
+                  link: syncLink
               };
               accountData.logs.unshift(newLog);
-              saveLocal(); // Salva estado da conta
+              saveLocal(); 
               showToast("Transação sincronizada com o banco!", "success");
           }
       } else {
@@ -609,7 +640,7 @@
 
   function askClearReceipts() {
       if(receiptList.length === 0) return;
-      showConfirmModal("Limpar Lista?", "Deseja remover todos os recibos da lista?", () => {
+      showConfirmModal("Limpar Lista?", "Deseja remover todos os recibos?", () => {
           clearReceiptList();
       });
   }
@@ -661,8 +692,7 @@
       document.getElementById('output-code').value = finalHTML.replace(/(\r\n|\n|\r)/gm, "").replace(/>\s+</g, '><');
   }
 
-  // --- LÓGICA DA CONTA (LEGACY v3) ---
-  
+  // --- LÓGICA DA CONTA ---
   function importData() {
     const html = document.getElementById('import-html').value;
     if(!html) {
@@ -743,6 +773,15 @@
       });
   }
 
+  function askClearLogs() {
+      if(accountData.logs.length === 0) return;
+      showConfirmModal("Limpar Histórico?", "Deseja apagar TODOS os logs da conta?", () => {
+          accountData.logs = [];
+          upd();
+          showToast("Histórico limpo.", "success");
+      });
+  }
+
   function calculateBalance() {
     let bal = 0;
     accountData.logs.forEach(log => {
@@ -752,6 +791,68 @@
     return bal;
   }
 
+  // --- DRAG AND DROP LOGIC (NOVO) ---
+  let dragSrcEl = null;
+
+  function handleDragStart(e) {
+      dragSrcEl = this;
+      e.dataTransfer.effectAllowed = 'move';
+      // hack para firefox precisar de dados transferidos para iniciar drag
+      e.dataTransfer.setData('text/html', this.innerHTML);
+      this.classList.add('dragging');
+  }
+
+  function handleDragOver(e) {
+      if (e.preventDefault) {
+          e.preventDefault(); // Permite o drop
+      }
+      e.dataTransfer.dropEffect = 'move';
+      return false;
+  }
+
+  function handleDragEnter(e) {
+      this.classList.add('over');
+  }
+
+  function handleDragLeave(e) {
+      this.classList.remove('over');
+  }
+
+  function handleDrop(e) {
+      if (e.stopPropagation) {
+          e.stopPropagation(); // para redirecionamentos
+      }
+      
+      // Se soltou no mesmo item, não faz nada
+      if (dragSrcEl !== this) {
+          // Precisamos descobrir os índices baseados no DOM, pois o render garante a ordem
+          const items = Array.from(document.querySelectorAll('#logs-manager-list .log-item-edit'));
+          const srcIdx = items.indexOf(dragSrcEl);
+          const targetIdx = items.indexOf(this);
+          
+          if(srcIdx > -1 && targetIdx > -1) {
+              // Reordena o array de dados
+              const item = accountData.logs.splice(srcIdx, 1)[0];
+              accountData.logs.splice(targetIdx, 0, item);
+              
+              // Salva e Renderiza
+              upd();
+          }
+      }
+      
+      return false;
+  }
+
+  function handleDragEnd(e) {
+      this.classList.remove('dragging');
+      // Remove classes visuais
+      let items = document.querySelectorAll('#logs-manager-list .log-item-edit');
+      items.forEach(function (item) {
+          item.classList.remove('over');
+      });
+  }
+
+
   function renderLogList() {
     const container = document.getElementById('logs-manager-list');
     container.innerHTML = '';
@@ -759,12 +860,27 @@
     accountData.logs.forEach((log, idx) => {
         const div = document.createElement('div');
         div.className = `log-item-edit ${log.type}`;
+        
+        // Atributos Drag
+        div.setAttribute('draggable', 'true');
+        
+        // Listeners Drag
+        div.addEventListener('dragstart', handleDragStart, false);
+        div.addEventListener('dragenter', handleDragEnter, false);
+        div.addEventListener('dragover', handleDragOver, false);
+        div.addEventListener('dragleave', handleDragLeave, false);
+        div.addEventListener('drop', handleDrop, false);
+        div.addEventListener('dragend', handleDragEnd, false);
+
         div.innerHTML = `
-            <div class="log-info">
-                <span class="log-desc">${log.desc}</span>
-                <span class="log-date">${log.date} | ${log.type === 'withdrawal' ? '-' : '+'} ${log.amount.toLocaleString('en-US')}</span>
+            <div class="log-left-group">
+                <i class="material-icons drag-handle">drag_handle</i>
+                <div class="log-info">
+                    <span class="log-desc">${log.desc}</span>
+                    <span class="log-date">${log.date} | ${log.type === 'withdrawal' ? '-' : '+'} ${log.amount.toLocaleString('en-US')}</span>
+                </div>
             </div>
-            <i class="material-icons round btn-del" onclick="askRemoveLog(${idx})">close</i>
+            <i class="material-icons round btn-del" onclick="askRemoveLog(${idx})" title="Apagar item">close</i>
         `;
         container.appendChild(div);
     });
